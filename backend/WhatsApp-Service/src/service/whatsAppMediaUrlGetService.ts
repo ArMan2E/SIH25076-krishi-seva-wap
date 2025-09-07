@@ -3,6 +3,12 @@ import { s3 } from "../config/s3";
 const WA_TOKEN = process.env.WA_TOKEN!;
 const WHATSAPP_API = `${process.env.WA_BASE_URL}/${process.env.WA_GRAPH_VERSION}`;
 
+/**
+ *  need to call the WA API graph backend to get the media url
+ *  using ht media id
+ * @param mediaId
+ * @returns url of the wap file
+ */
 export async function getMediaUrlFromWhatsApp(
   mediaId: string
 ): Promise<string> {
@@ -13,10 +19,17 @@ export async function getMediaUrlFromWhatsApp(
     throw new Error(`failed to get media url: ${res.statusText}`);
   }
   const data = (await res.json()) as { url: string };
-  console.log(`url of media storage : ${data.url}`)
+  console.log(`url of media storage : ${data.url}`);
   return data.url;
 }
 
+/**
+ * passed the mediaurl and the media is not saved to local it is
+ * streamed and written to s3 directly
+ * @param mediaUrl
+ * @param key
+ * @returns the key/path uploaded to s3
+ */
 export async function uploadToS3FromUrl(
   mediaUrl: string,
   key: string
@@ -35,7 +48,7 @@ export async function uploadToS3FromUrl(
     for await (const chunk of res.body) {
       writer.write(chunk);
     }
-    await writer.end();
+    await writer.end(); // promise signifies end of writer
   } catch (error) {
     console.error("Media not uploaded...");
   }

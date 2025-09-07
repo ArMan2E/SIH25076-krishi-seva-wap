@@ -1,6 +1,7 @@
 import express from "express";
 import { connectDB } from "./config/db";
 import waRouter from "./routes/webhook";
+import aiProcessRouter from "./routes/aiProcessRouter";
 // port should be number type default is 8080
 const PORT = process.env.PORT ? parseInt(process.env.PORT, 10) : 8080;
 const app = express();

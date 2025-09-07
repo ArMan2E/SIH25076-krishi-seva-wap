@@ -39,7 +39,7 @@ export async function processIncomingMessage(entry: any) {
       timestamp: parsedMessage?.timestamp
         ? new Date(+parsedMessage.timestamp * 1000)
         : new Date(),
-      raw: parsedMessage?.raw,
+      // raw: parsedMessage?.raw, // see the caller func
     });
 
     await msg.save(); // monoose save to dbচ
