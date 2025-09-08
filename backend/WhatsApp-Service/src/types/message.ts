@@ -23,5 +23,5 @@ export interface ParsedMessage {
   name?: string; // location name
   url?: string;
   // fallback
-  raw?: any;
+  // raw?: any;
 }
