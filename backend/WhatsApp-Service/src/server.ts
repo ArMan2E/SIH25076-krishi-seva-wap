@@ -13,5 +13,5 @@ app.use("/ai-processing", aiProcessRouter);
 
 app.listen(PORT, "0.0.0.0", async () => {
   console.log(`Server running on 0.0.0.0:${PORT}`);
-  await connectDB(process.env.MONGO_URI!);
+  await connectDB(); // connects to both db
 });

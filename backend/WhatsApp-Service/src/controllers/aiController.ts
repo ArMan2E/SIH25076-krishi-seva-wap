@@ -1,4 +1,5 @@
 import type { Request, Response } from "express";
+import { userQueryResponseManager } from "../service/userQueryResponseService";
 const ATLAS_SECRET = process.env.MONGO_ATLAS_TRIGGER_SECRET;
 export const handleMongoTriggerAI = async (req: Request, res: Response) => {
   try {
@@ -12,8 +13,20 @@ export const handleMongoTriggerAI = async (req: Request, res: Response) => {
     console.log(`Mondodb Triggered insert response\n${document}`);
 
     // send to userQueryResponseService.ts no need for a return type
-    
+  } catch (error) {
+    console.error("Error in atlas trigger", error);
+    res.status(500).json({ error: "Internal server error.." });
+  }
+};
 
+export const testMongoTrigger = async (req: Request, res: Response) => {
+  try {
+    const document = req.body; // the document sent by mongo trigger
+    console.log(`Mondodb Triggered insert response\n${JSON.stringify(document)}`);
+
+    // send to userQueryResponseService.ts no need for a return type
+    const ragLLMReply = await userQueryResponseManager(document);
+    res.status(200).json(ragLLMReply);
   } catch (error) {
     console.error("Error in atlas trigger", error);
     res.status(500).json({ error: "Internal server error.." });
