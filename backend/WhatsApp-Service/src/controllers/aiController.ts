@@ -10,19 +10,24 @@ export const handleMongoTriggerAI = async (req: Request, res: Response) => {
       return res.status(403).json({ error: "Unauthorized req" });
     }
     const document = req.body; // the document sent by mongo trigger
-    console.log(`Mondodb Triggered insert response\n${document}`);
+    console.log(`Mondodb Triggered insert response`);
 
     // send to userQueryResponseService.ts no need for a return type
+    const ragLLMReply = await userQueryResponseManager(document);
+    res.status(200); // testing
   } catch (error) {
     console.error("Error in atlas trigger", error);
     res.status(500).json({ error: "Internal server error.." });
   }
 };
 
+// test trigger
 export const testMongoTrigger = async (req: Request, res: Response) => {
   try {
     const document = req.body; // the document sent by mongo trigger
-    console.log(`Mondodb Triggered insert response\n${JSON.stringify(document)}`);
+    console.log(
+      `Mondodb Triggered insert response\n${JSON.stringify(document)}`
+    );
 
     // send to userQueryResponseService.ts no need for a return type
     const ragLLMReply = await userQueryResponseManager(document);

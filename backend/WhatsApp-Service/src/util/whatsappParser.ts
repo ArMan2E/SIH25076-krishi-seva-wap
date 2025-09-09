@@ -8,7 +8,7 @@ export function parseWhatsAppMessage(message: any): ParsedMessage | null {
     timestamp: message.timestamp,
     // duplicating the message object onto raw again
     // whole message is duplicated !!! NOT BUG but baddd
-    // raw: message,
+    raw: message,
   };
 
   switch (message.type) {

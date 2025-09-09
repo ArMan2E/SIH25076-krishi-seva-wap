@@ -1,17 +1,22 @@
 import express from "express";
 import { connectDB } from "./config/db";
-import waRouter from "./routes/webhook";
-import aiProcessRouter from "./routes/aiProcessRouter";
-// port should be number type default is 8080
+
 const PORT = process.env.PORT ? parseInt(process.env.PORT, 10) : 8080;
-const app = express();
-app.use(express.json()); // if using better-auth be careful
+const startServer = async () => {
+  await connectDB(); 
+  // only import routes/models DB connection
+  const waRouter = (await import("./routes/webhook")).default;
+  const aiProcessRouter = (await import("./routes/aiProcessRouter")).default;
 
-app.use("/webhook", waRouter);
+  const app = express();
+  app.use(express.json());
 
-app.use("/ai-processing", aiProcessRouter);
+  app.use("/webhook", waRouter);
+  app.use("/ai-processing", aiProcessRouter);
 
-app.listen(PORT, "0.0.0.0", async () => {
-  console.log(`Server running on 0.0.0.0:${PORT}`);
-  await connectDB(); // connects to both db
-});
+  app.listen(PORT, "0.0.0.0", () =>
+    console.log(`Server running on 0.0.0.0:${PORT}`)
+  );
+};
+
+startServer();

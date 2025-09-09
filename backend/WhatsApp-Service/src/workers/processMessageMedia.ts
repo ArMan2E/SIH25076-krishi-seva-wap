@@ -19,7 +19,7 @@ export async function processIncomingMessage(entry: any) {
       s3Key = `media/${parsedMessage.mediaId}.${ext}`;
       await uploadToS3FromUrl(mediaUrl, s3Key);
     }
-
+    
     const msg = new Message({
       waMessageId: parsedMessage?.id,
       from: parsedMessage?.from,
@@ -39,7 +39,7 @@ export async function processIncomingMessage(entry: any) {
       timestamp: parsedMessage?.timestamp
         ? new Date(+parsedMessage.timestamp * 1000)
         : new Date(),
-      // raw: parsedMessage?.raw, // see the caller func
+      raw: parsedMessage?.raw, // see the caller func
     });
 
     await msg.save(); // monoose save to dbচ

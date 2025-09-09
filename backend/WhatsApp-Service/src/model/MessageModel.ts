@@ -1,4 +1,5 @@
 import mongoose, { Schema, Document } from "mongoose";
+import { getWAConnection } from "../config/db";
 
 export interface WAPMessage extends Document {
   waMessageId: string;   // WhatsApp’s unique message id (wamid.xxxxx)
@@ -21,7 +22,7 @@ export interface WAPMessage extends Document {
   url?: string;
 
   timestamp: Date;
-  // raw?: any;             // optional,
+  raw?: any;             // optional,
 }
 
 const MessageSchema = new Schema<WAPMessage>(
@@ -46,9 +47,9 @@ const MessageSchema = new Schema<WAPMessage>(
     url: { type: String },
 
     timestamp: { type: Date, default: Date.now },
-    // raw: { type: Schema.Types.Mixed },
+    raw: { type: Schema.Types.Mixed },
   },
   { timestamps: true }
 );
 
-export const Message = mongoose.model<WAPMessage>("wapMessage", MessageSchema);
+export const Message = getWAConnection().model("Message", MessageSchema, "wapmessages")

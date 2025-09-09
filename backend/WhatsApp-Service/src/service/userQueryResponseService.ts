@@ -24,14 +24,23 @@ const JINA_EMBEDDING_MODEL = process.env.JINA_EMBEDDING_MODEL;
 const GROQ_LLM_MODEL = process.env.GROQ_LLM_MODEL;
 const GROQ_LLM_URL = process.env.GROQ_LLM_URL;
 const GROQ_API_KEY = process.env.GROQ_API_KEY;
+const PHONE_NO_ID = process.env.PHONE_NO_ID;
+const WA_TOKEN = process.env.WA_TOKEN;
+const WA_BASE_URL = process.env.WA_BASE_URL || "https://graph.facebook.com";
+const WA_GRAPH_VERSION = process.env.WA_GRAPH_VERSION || "v23.0";
+const WA_RESPONSE_URL = `${WA_BASE_URL}/${WA_GRAPH_VERSION}`;
 
 import { fetch } from "bun";
 import type { ParsedMessage } from "../types/message";
 import { getEmbeddingConnection } from "../config/db";
+import { formatAdvisoryReplyMessage } from "../util/llmToUserResponseFormatter";
 
-export const userQueryResponseManager = async (mongoDocument: any) => {
+export const userQueryResponseManager = async (
+  mongoDocument: ParsedMessage
+): Promise<any> => {
   const userMessageType = mongoDocument.type;
-  console.log(userMessageType);
+  const userPhoneNumber = mongoDocument.from; // user phone number is saved in db within from property
+  console.log(`User ${mongoDocument.from} message type:\n${userMessageType}`);
   let embeddedUserQueryVector: number[] | null = null; // Rn null
   switch (userMessageType) {
     case "text":
@@ -45,7 +54,6 @@ export const userQueryResponseManager = async (mongoDocument: any) => {
     console.error("Embedding not done.. can process");
     throw new Error("Embedding not done");
   }
-  console.log(embeddedUserQueryVector);
   const topKDocs = await retriveSimilarTopKEmbedding(
     embeddedUserQueryVector,
     5
@@ -55,9 +63,17 @@ export const userQueryResponseManager = async (mongoDocument: any) => {
 
   const answerGroq = await ask_groq(groqsContext, mongoDocument.body!);
   const parsedGroqAnswser = parse_groq_response(answerGroq);
+  // console.log(`Answer from groq:\n${parsedGroqAnswser}`); // rn just log
 
-  console.log(`Parsed groq Answer:\n${parsedGroqAnswser}`); // rn just log
-  return parsedGroqAnswser;
+  const templatedQueryResponse = formatAdvisoryReplyMessage(parsedGroqAnswser);
+  console.log(`Formated answer sent to user:\n${templatedQueryResponse}`); // rn just log
+  // remove in prod
+  const sentResponseToWAUser = await send_user_response(
+    templatedQueryResponse,
+    userPhoneNumber,
+    userMessageType
+  );
+  return templatedQueryResponse; // for testing 
 };
 // just a single query
 const embedUserQuery = async (textQuery: string): Promise<number[]> => {
@@ -102,7 +118,7 @@ const retriveSimilarTopKEmbedding = async (
 ) => {
   const dbQuery_Embedding =
     getEmbeddingConnection().collection("query_embeddings"); //
-  console.log("embedding db / collection connected...\t", dbQuery_Embedding);
+  //console.log("embedding db / collection connected...\t", dbQuery_Embedding);
   try {
     const results = await dbQuery_Embedding
       .aggregate([
@@ -117,10 +133,7 @@ const retriveSimilarTopKEmbedding = async (
         },
       ])
       .toArray(); // array of similar vector query
-    console.log(
-      "Top-K vector search results:\n",
-      JSON.stringify(results, null, 2)
-    );
+    console.log("Top-K vector search results: received....");
     return results;
   } catch (error) {
     console.error("Error running vector search", error);
@@ -150,7 +163,7 @@ const ask_groq = async (context: string, userQuery: string) => {
     Rules (must follow exactly):
     1. **Use only the supplied CONTEXT**. Use highly very limited and correct external knowledge if required. If the context lacks clear guidance, return INSUFFICIENT_DATA (see below).
     2. Produce a precise, actionable, step-wise answer tailored to the farmer's question.
-    3. Keep language simple and professional; short sentences are preferred; Use Bengali
+    3. Keep language simple and professional; short sentences are preferred; Use Bengali. Always use English for JSON keys.
     4. Always include:
     - a short one-line summary (\`advisory\`),
     - explicit step-by-step instructions in a \`steps\` array (each step concise and numbered),
@@ -158,11 +171,38 @@ const ask_groq = async (context: string, userQuery: string) => {
     - \`sources\` listing doc_id(s) and retrieval score(s),
     - a \`confidence\` value ("high", "medium", or "low"),
     - a one-line \`disclaimer\`.
-    5. **Do not** invent numeric doses, chemical names, waiting intervals, or other precise measures unless they are explicitly present in the CONTEXT. If a dose/chemical is required but missing, set \`advisory\` to \`"INSUFFICIENT_DATA"\`.
-    6. If multiple retrieved docs give the **same numeric recommendation**, you may report it and set \`confidence\` to "high". If docs conflict or are vague, set \`confidence\` to "low" and use \`"INSUFFICIENT_DATA"\`.
-    7. For any chemical or pesticide advice present in CONTEXT, add a short safety note (PPE, pre-harvest interval) derived only from the context. If context lacks safety info, add: "Follow label instructions and consult local extension services."
-    8. Output **ONLY** valid JSON. No extra text, no explanation.
-    9. Temperature/creativity should be low — be conservative and factual.
+    5. Use this JSON structure // {
+    "advisory": 
+    "steps": [
+      {
+        "number": 1,
+        "description": 
+      },
+      {
+        "number": 2,
+        "description": 
+      },
+      {
+        "number": 
+        "description": 
+      }
+    ],
+    "checklist": [  ],
+    "sources": [
+      {
+        "doc_id": 
+        "retrieval_score":
+      }
+    ],
+    "confidence": "",
+    "disclaimer": 
+  }
+    6. **Do not** invent numeric doses, chemical names, waiting intervals, or other precise measures unless they are explicitly present in the CONTEXT. If a dose/chemical is required but missing, set \`advisory\` to \`"INSUFFICIENT_DATA"\`.
+    7. If multiple retrieved docs give the **same numeric recommendation**, you may report it and set \`confidence\` to "high". If docs conflict or are vague, set \`confidence\` to "low" and use \`"INSUFFICIENT_DATA"\`.
+    8. For any chemical or pesticide advice present in CONTEXT, add a short safety note (PPE, pre-harvest interval) derived only from the context. If context lacks safety info, add: "Follow label instructions and consult local extension services."
+    9. Output **ONLY** valid JSON. No extra text, no explanation.
+    10. Temperature/creativity should be low — be conservative and factual.
+    11. NEVER EXCEED 3500 characters.
     `;
   const userPrompt = `
     CONTEXT:
@@ -214,4 +254,35 @@ const parse_groq_response = (rawResponse: any) => {
   }
 };
 
-const send_user_response = () => {};
+const send_user_response = async (
+  userResponse: any,
+  userPhoneNumber: string,
+  userMessageType: string
+) => {
+  let payload: any = {
+    messaging_product: "whatsapp",
+    recipient_type: "individual",
+    to: userPhoneNumber,
+    type: userMessageType,
+  };
+  //https://developers.facebook.com/docs/whatsapp/cloud-api/messages/text-messages
+  // various types but rn limit it to text only
+  payload.text = { body: userResponse };
+  // /messages endpoint
+  //console.log(`the url:\n${WA_RESPONSE_URL}/${PHONE_NO_ID}/messages`);
+  try {
+    const response = await fetch(`${WA_RESPONSE_URL}/${PHONE_NO_ID}/messages`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${WA_TOKEN}`,
+      },
+      body: JSON.stringify(payload),
+    });
+    const data = await response.json();
+    console.log("WA API response:", data);
+  } catch (error) {
+    console.error("WA API error:", error);
+    throw error;
+  }
+};
