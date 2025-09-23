@@ -163,7 +163,7 @@ const ask_groq = async (context: string, userQuery: string) => {
     Rules (must follow exactly):
     1. **Use only the supplied CONTEXT**. Use highly very limited and correct external knowledge if required. If the context lacks clear guidance, return INSUFFICIENT_DATA (see below).
     2. Produce a precise, actionable, step-wise answer tailored to the farmer's question.
-    3. Keep language simple and professional; short sentences are preferred; Use Bengali. Always use English for JSON keys.
+    3. Keep language simple and professional; short sentences are preferred; Use Malyalam. Always use English for JSON keys.
     4. Always include:
     - a short one-line summary (\`advisory\`),
     - explicit step-by-step instructions in a \`steps\` array (each step concise and numbered),

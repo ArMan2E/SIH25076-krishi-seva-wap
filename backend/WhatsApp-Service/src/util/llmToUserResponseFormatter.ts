@@ -42,7 +42,7 @@ export const formatAdvisoryReplyMessage = (llmResponse: any): string => {
 
   const advisoryChecklist =
     Array.isArray(llmResponse.checklist) && llmResponse.checklist.length > 0
-      ? `\nচেকলিস্ট:\n${llmResponse.checklist
+      ? `\nChecklist:\n${llmResponse.checklist
           .map((check: string) => `- ${check}`)
           .join("\n")}`
       : "";
@@ -51,8 +51,8 @@ export const formatAdvisoryReplyMessage = (llmResponse: any): string => {
     ? `\n\n${llmResponse.disclaimer}`
     : "";
 
-  return `কৃষি পরামর্শ: ${advisoryTitle}
+  return `Farmer Suggestion: ${advisoryTitle}
 
-পরামর্শমূলক পদক্ষেপ:
+Advisory Steps:
 ${advisorySteps}${advisoryChecklist}${advisoryDisclaimer}`;
 };
