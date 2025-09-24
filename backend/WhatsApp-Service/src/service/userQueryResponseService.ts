@@ -34,6 +34,7 @@ import { fetch } from "bun";
 import type { ParsedMessage } from "../types/message";
 import { getEmbeddingConnection } from "../config/db";
 import { formatAdvisoryReplyMessage } from "../util/llmToUserResponseFormatter";
+import { userImageQueryManager } from "./userImageQueryResponse";
 
 export const userQueryResponseManager = async (
   mongoDocument: ParsedMessage
@@ -41,39 +42,42 @@ export const userQueryResponseManager = async (
   const userMessageType = mongoDocument.type;
   const userPhoneNumber = mongoDocument.from; // user phone number is saved in db within from property
   console.log(`User ${mongoDocument.from} message type:\n${userMessageType}`);
-  let embeddedUserQueryVector: number[] | null = null; // Rn null
   switch (userMessageType) {
     case "text":
+      let embeddedUserQueryVector: number[] | null = null; // Rn null
       embeddedUserQueryVector = await embedUserQuery(mongoDocument.body!); // must not be undefined
+      if (!embeddedUserQueryVector) {
+        console.error("Embedding not done.. can process");
+        throw new Error("Embedding not done");
+      }
+      const topKDocs = await retriveSimilarTopKEmbedding(
+        embeddedUserQueryVector,
+        5
+      );
+    
+      const groqsContext = build_context(topKDocs); // just helper no await
+    
+      const answerGroq = await ask_groq(groqsContext, mongoDocument.body!);
+      const parsedGroqAnswser = parse_groq_response(answerGroq);
+      // console.log(`Answer from groq:\n${parsedGroqAnswser}`); // rn just log
+    
+      const templatedQueryResponse = formatAdvisoryReplyMessage(parsedGroqAnswser);
+      console.log(`Formated answer sent to user:\n${templatedQueryResponse}`); // rn just log
+      // remove in prod
+      const sentResponseToWAUser = await send_user_response(
+        templatedQueryResponse,
+        userPhoneNumber,
+        userMessageType
+      );
+      break;
+    case "image":
+      const answerUserImageQuery = await userImageQueryManager(mongoDocument);
       break;
     default:
       console.log("Unsupported message type: ", userMessageType);
       return null;
   }
-  if (!embedUserQuery) {
-    console.error("Embedding not done.. can process");
-    throw new Error("Embedding not done");
-  }
-  const topKDocs = await retriveSimilarTopKEmbedding(
-    embeddedUserQueryVector,
-    5
-  );
-
-  const groqsContext = build_context(topKDocs); // just helper no await
-
-  const answerGroq = await ask_groq(groqsContext, mongoDocument.body!);
-  const parsedGroqAnswser = parse_groq_response(answerGroq);
-  // console.log(`Answer from groq:\n${parsedGroqAnswser}`); // rn just log
-
-  const templatedQueryResponse = formatAdvisoryReplyMessage(parsedGroqAnswser);
-  console.log(`Formated answer sent to user:\n${templatedQueryResponse}`); // rn just log
-  // remove in prod
-  const sentResponseToWAUser = await send_user_response(
-    templatedQueryResponse,
-    userPhoneNumber,
-    userMessageType
-  );
-  return templatedQueryResponse; // for testing 
+  // return templatedQueryResponse; // for testing 
 };
 // just a single query
 const embedUserQuery = async (textQuery: string): Promise<number[]> => {
