@@ -109,7 +109,7 @@ export const ask_groq = async (context: string, userQuery: string) => {
     - a \`confidence\` value ("high", "medium", or "low"),
     - a one-line \`disclaimer\`.
     5. Use this JSON structure // {
-    "advisory": 
+    "advisory":
     "steps": [
       {
         "number": 1,
@@ -193,7 +193,7 @@ export const parse_groq_response = (rawResponse: any) => {
 
 export const send_user_response = async (
   userResponse: any,
-  userPhoneNumber: string,
+  userPhoneNumber: string
   // userMessageType: string
 ) => {
   //https://developers.facebook.com/docs/whatsapp/cloud-api/messages/text-messages
