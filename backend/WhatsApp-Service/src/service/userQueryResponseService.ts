@@ -35,7 +35,14 @@ import type { ParsedMessage } from "../types/message";
 import { getEmbeddingConnection } from "../config/db";
 import { formatAdvisoryReplyMessage } from "../util/llmToUserResponseFormatter";
 import { userImageQueryManager } from "./userImageQueryResponse";
-import { ask_groq, build_context, embedUserQuery, parse_groq_response, retriveSimilarTopKEmbedding, send_user_response } from "../util/userDocumentProcessorLLMWhatsAppReply";
+import {
+  ask_groq,
+  build_context,
+  embedUserQuery,
+  parse_groq_response,
+  retriveSimilarTopKEmbedding,
+  send_user_response,
+} from "../util/userDocumentProcessorLLMWhatsAppReply";
 
 export const userQueryResponseManager = async (
   mongoDocument: ParsedMessage
@@ -55,20 +62,20 @@ export const userQueryResponseManager = async (
         embeddedUserQueryVector,
         5
       );
-    
+
       const groqsContext = build_context(topKDocs); // just helper no await
-    
+
       const answerGroq = await ask_groq(groqsContext, mongoDocument.body!);
       const parsedGroqAnswser = parse_groq_response(answerGroq);
       // console.log(`Answer from groq:\n${parsedGroqAnswser}`); // rn just log
-    
-      const templatedQueryResponse = formatAdvisoryReplyMessage(parsedGroqAnswser);
+
+      const templatedQueryResponse =
+        formatAdvisoryReplyMessage(parsedGroqAnswser);
       console.log(`Formated answer sent to user:\n${templatedQueryResponse}`); // rn just log
       // remove in prod
       const sentResponseToWAUser = await send_user_response(
         templatedQueryResponse,
-        userPhoneNumber,
-        userMessageType
+        userPhoneNumber
       );
       break;
     case "image":
@@ -78,7 +85,7 @@ export const userQueryResponseManager = async (
       console.log("Unsupported message type: ", userMessageType);
       return null;
   }
-  // return templatedQueryResponse; // for testing 
+  // return templatedQueryResponse; // for testing
 };
 // // just a single query
 // const embedUserQuery = async (textQuery: string): Promise<number[]> => {
@@ -164,7 +171,7 @@ export const userQueryResponseManager = async (
 
 // const ask_groq = async (context: string, userQuery: string) => {
 //   const systemPrompt = `
-//     You are an agricultural advisory assistant for smallholder farmers in India. 
+//     You are an agricultural advisory assistant for smallholder farmers in India.
 //     Rules (must follow exactly):
 //     1. **Use only the supplied CONTEXT**. Use highly very limited and correct external knowledge if required. If the context lacks clear guidance, return INSUFFICIENT_DATA (see below).
 //     2. Produce a precise, actionable, step-wise answer tailored to the farmer's question.
@@ -177,30 +184,30 @@ export const userQueryResponseManager = async (
 //     - a \`confidence\` value ("high", "medium", or "low"),
 //     - a one-line \`disclaimer\`.
 //     5. Use this JSON structure // {
-//     "advisory": 
+//     "advisory":
 //     "steps": [
 //       {
 //         "number": 1,
-//         "description": 
+//         "description":
 //       },
 //       {
 //         "number": 2,
-//         "description": 
+//         "description":
 //       },
 //       {
-//         "number": 
-//         "description": 
+//         "number":
+//         "description":
 //       }
 //     ],
 //     "checklist": [  ],
 //     "sources": [
 //       {
-//         "doc_id": 
+//         "doc_id":
 //         "retrieval_score":
 //       }
 //     ],
 //     "confidence": "",
-//     "disclaimer": 
+//     "disclaimer":
 //   }
 //     6. **Do not** invent numeric doses, chemical names, waiting intervals, or other precise measures unless they are explicitly present in the CONTEXT. If a dose/chemical is required but missing, set \`advisory\` to \`"INSUFFICIENT_DATA"\`.
 //     7. If multiple retrieved docs give the **same numeric recommendation**, you may report it and set \`confidence\` to "high". If docs conflict or are vague, set \`confidence\` to "low" and use \`"INSUFFICIENT_DATA"\`.
